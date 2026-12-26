@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -8,11 +8,34 @@ import {
   ClipboardList,
   LogOut,
   CheckSquare,
+  KeyRound,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import api from "../api";
 export default function Layout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+  });
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  async function changePassword(e) {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+    try {
+      await api.patch("/auth/change-password", passwordForm);
+      setPasswordSuccess("Password changed successfully");
+      setPasswordForm({ currentPassword: "", newPassword: "" });
+    } catch (err) {
+      setPasswordError(
+        err.response?.data?.message || "Unable to change password",
+      );
+    }
+  }
   const links = [
     ["/", "Dashboard", LayoutDashboard],
     ["/tasks", "Task Board", ListTodo],
@@ -70,6 +93,17 @@ export default function Layout() {
           >
             <LogOut size={17} /> Sign out
           </button>
+          <button
+            className="logout"
+            type="button"
+            onClick={() => {
+              setPasswordError("");
+              setPasswordSuccess("");
+              setShowPassword(true);
+            }}
+          >
+            <KeyRound size={17} /> Change password
+          </button>
         </div>
       </aside>
       <main className="main">
@@ -87,6 +121,61 @@ export default function Layout() {
           <Outlet />
         </section>
       </main>
+      {showPassword && (
+        <div className="modal-backdrop">
+          <form className="modal" onSubmit={changePassword}>
+            <div className="modal-head">
+              <h2>Change password</h2>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => setShowPassword(false)}
+              >
+                ×
+              </button>
+            </div>
+            {passwordError && <div className="error">{passwordError}</div>}
+            {passwordSuccess && (
+              <div className="success">{passwordSuccess}</div>
+            )}
+            <label>Current password *</label>
+            <input
+              type="password"
+              required
+              value={passwordForm.currentPassword}
+              onChange={(e) =>
+                setPasswordForm({
+                  ...passwordForm,
+                  currentPassword: e.target.value,
+                })
+              }
+            />
+            <label>New password * (min. 8 characters)</label>
+            <input
+              type="password"
+              minLength="8"
+              required
+              value={passwordForm.newPassword}
+              onChange={(e) =>
+                setPasswordForm({
+                  ...passwordForm,
+                  newPassword: e.target.value,
+                })
+              }
+            />
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setShowPassword(false)}
+              >
+                Cancel
+              </button>
+              <button className="primary">Change password</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

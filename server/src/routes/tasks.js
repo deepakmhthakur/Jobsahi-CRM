@@ -7,14 +7,25 @@ import User from "../models/User.js";
 import { protect, allowRoles } from "../middleware/auth.js";
 const router = Router();
 router.use(protect);
-function scope(user) {
+async function scope(user) {
   if (user.role === "admin") return {};
-  if (user.role === "manager")
-    return { $or: [{ assignedBy: user._id }, { assignedTo: user._id }] };
+  if (user.role === "manager") {
+    const employees = await User.find({
+      role: "employee",
+      isActive: true,
+    }).select("_id");
+    return {
+      $or: [
+        { assignedTo: { $in: employees.map((employee) => employee._id) } },
+        { assignedBy: user._id },
+        { assignedTo: user._id },
+      ],
+    };
+  }
   return { assignedTo: user._id };
 }
 router.get("/", async (req, res) => {
-  const filter = { ...scope(req.user) };
+  const filter = { ...(await scope(req.user)) };
   const { status, from, to, assignedTo, priority } = req.query;
   if (status) filter.status = status;
   if (priority) filter.priority = priority;
@@ -46,16 +57,8 @@ router.post("/", allowRoles("admin", "manager"), async (req, res) => {
       .status(400)
       .json({ message: "Title, assignee and due date are required" });
   const assignee = await User.findById(assignedTo);
-  if (!assignee || !assignee.isActive)
+  if (!assignee || !assignee.isActive || assignee.role !== "employee")
     return res.status(400).json({ message: "Assignee not found" });
-  if (
-    req.user.role === "manager" &&
-    String(assignee.manager) !== String(req.user._id) &&
-    String(assignee._id) !== String(req.user._id)
-  )
-    return res
-      .status(403)
-      .json({ message: "You can assign tasks only to your team" });
   const task = await Task.create({
     title,
     description,
@@ -113,6 +116,11 @@ router.patch("/:id", async (req, res) => {
     changes.completedAt = new Date();
   } else if (changes.status && changes.status !== "completed") {
     changes.completedAt = null;
+  }
+  if (changes.assignedTo !== undefined) {
+    const assignee = await User.findById(changes.assignedTo);
+    if (!assignee || !assignee.isActive || assignee.role !== "employee")
+      return res.status(400).json({ message: "Assignee must be an active employee" });
   }
   Object.assign(task, changes);
   await task.save();

@@ -39,6 +39,23 @@ router.get("/me", protect, (req, res) =>
     },
   }),
 );
+router.patch("/change-password", protect, async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword)
+    return res
+      .status(400)
+      .json({ message: "Current and new password are required" });
+  if (newPassword.length < 8)
+    return res
+      .status(400)
+      .json({ message: "New password must be at least 8 characters" });
+  const user = await User.findById(req.user._id).select("+password");
+  if (!user || !(await user.comparePassword(currentPassword)))
+    return res.status(401).json({ message: "Current password is incorrect" });
+  user.password = newPassword;
+  await user.save();
+  res.json({ message: "Password changed successfully" });
+});
 router.post("/users", protect, allowRoles("admin"), async (req, res) => {
   const {
     name,
@@ -60,8 +77,16 @@ router.post("/users", protect, allowRoles("admin"), async (req, res) => {
     return res.status(400).json({ message: "Invalid role" });
   if (manager) {
     const m = await User.findById(manager);
-    if (!m || m.role !== "manager")
-      return res.status(400).json({ message: "Selected manager is invalid" });
+    if (
+      (role === "employee" && (!m || m.role !== "manager")) ||
+      (role === "manager" && (!m || m.role !== "admin"))
+    )
+      return res.status(400).json({
+        message:
+          role === "manager"
+            ? "Selected admin is invalid"
+            : "Selected manager is invalid",
+      });
   }
   const user = await User.create({
     name,

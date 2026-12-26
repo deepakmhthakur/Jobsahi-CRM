@@ -26,7 +26,7 @@ export default function Tasks() {
     load();
     if (canAssign)
       api
-        .get("/users")
+        .get("/users", { params: { scope: "allEmployees" } })
         .then((r) =>
           setPeople(r.data.users.filter((u) => u.role === "employee")),
         );

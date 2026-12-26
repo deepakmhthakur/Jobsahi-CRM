@@ -566,6 +566,16 @@ td b {
   height: 30px;
   font-size: 22px;
   color: #747b8e;
+  display: inline-grid;
+  place-items: center;
+}
+.table-actions {
+  display: flex;
+  gap: 6px;
+}
+.icon-button.danger {
+  color: #c84d4d;
+  background: #fff0f0;
 }
 .modal label,
 .log-form label,
