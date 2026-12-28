@@ -1,20 +1,34 @@
 import React, { useEffect, useState } from "react";
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Download, Plus } from "lucide-react";
+import * as XLSX from "xlsx";
 import api from "../api";
+import { useAuth } from "../context/AuthContext";
+
+const safeExportValue = (value) => {
+  const text = value ?? "";
+  const stringValue = String(text);
+  return /^[=+\-@]/.test(stringValue) ? `'${stringValue}` : stringValue;
+};
+
 export default function Daily() {
+  const { user } = useAuth();
+  const today = new Date().toISOString().slice(0, 10);
   const [logs, setLogs] = useState([]),
     [tasks, setTasks] = useState([]),
     [form, setForm] = useState({ task: "", note: "", hours: 1, progress: 0 }),
+    [selectedDate, setSelectedDate] = useState(today),
     [msg, setMsg] = useState("");
   const load = () => {
-    api.get("/reports/daily").then((r) => setLogs(r.data.logs));
+    api
+      .get("/reports/daily", { params: { date: selectedDate } })
+      .then((r) => setLogs(r.data.logs));
     api
       .get("/tasks")
       .then((r) =>
         setTasks(r.data.tasks.filter((t) => t.status !== "completed")),
       );
   };
-  useEffect(load, []);
+  useEffect(load, [selectedDate]);
   async function submit(e) {
     e.preventDefault();
     setMsg("");
@@ -31,6 +45,49 @@ export default function Daily() {
       setMsg(e.response?.data?.message || "Could not submit update");
     }
   }
+
+  function exportLogs(format) {
+    if (!logs.length) return;
+
+    const rows = [
+      [
+        "Employee",
+        "Department",
+        "Role",
+        "Task",
+        "Status",
+        "Priority",
+        "Work completed",
+        "Hours",
+        "Progress (%)",
+        "Submitted",
+      ],
+      ...logs.map((log) => [
+        safeExportValue(log.user?.name || "Unknown employee"),
+        safeExportValue(log.user?.department || "No department"),
+        safeExportValue(log.user?.role || ""),
+        safeExportValue(log.task?.title || "Task"),
+        safeExportValue(log.task?.status?.replace("_", " ") || "unknown"),
+        safeExportValue(log.task?.priority || ""),
+        safeExportValue(log.note || ""),
+        log.hours ?? 0,
+        log.progress ?? 0,
+        safeExportValue(
+          log.createdAt ? new Date(log.createdAt).toLocaleString() : "",
+        ),
+      ]),
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Daily work log");
+
+    const baseName = `daily-work-log-${selectedDate}`;
+    XLSX.writeFile(workbook, `${baseName}.${format}`, {
+      bookType: format,
+      compression: format === "xlsx",
+    });
+  }
+
   return (
     <>
       <div className="page-heading">
@@ -100,26 +157,76 @@ export default function Daily() {
             <Plus size={16} /> Submit update
           </button>
         </form>
-        <div className="panel">
+        <div className="panel work-log-details">
           <div className="panel-head">
             <div>
-              <h2>Today's activity</h2>
-              <p className="muted">Recent submitted work notes</p>
+              <h2>Work log details</h2>
+              <p className="muted">
+                {user.role === "admin"
+                  ? "All employee work logs"
+                  : user.role === "manager"
+                    ? "Your team work logs"
+                    : "Your work logs"}
+              </p>
+            </div>
+            <div className="log-panel-actions">
+              <input
+                className="date-filter"
+                type="date"
+                value={selectedDate}
+                max={today}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                aria-label="Work log date"
+              />
+              <button
+                type="button"
+                className="secondary export-button"
+                disabled={!logs.length}
+                onClick={() => exportLogs("xlsx")}
+              >
+                <Download size={15} /> Excel
+              </button>
+              <button
+                type="button"
+                className="secondary export-button"
+                disabled={!logs.length}
+                onClick={() => exportLogs("csv")}
+              >
+                <Download size={15} /> CSV
+              </button>
             </div>
           </div>
           {logs.length === 0 ? (
-            <div className="empty">No work updates submitted today.</div>
+            <div className="empty">No work updates submitted for this date.</div>
           ) : (
             logs.map((l) => (
               <div className="log-item" key={l._id}>
-                <div className="avatar">{l.user?.name?.[0]}</div>
-                <div>
-                  <b>{l.task?.title || "Task"}</b>
-                  <p>{l.note}</p>
-                  <small>
-                    {l.user?.name} · {l.hours}h ·{" "}
-                    {new Date(l.createdAt).toLocaleTimeString()}
-                  </small>
+                <div className="log-person">
+                  <div className="avatar">{l.user?.name?.[0]}</div>
+                  <div>
+                    <b>{l.user?.name || "Unknown employee"}</b>
+                    <small>{l.user?.department || "No department"}</small>
+                  </div>
+                </div>
+                <div className="log-content">
+                  <div className="log-title-row">
+                    <b>{l.task?.title || "Task"}</b>
+                    <span className={`status-pill ${l.task?.status || ""}`}>
+                      {l.task?.status?.replace("_", " ") || "unknown"}
+                    </span>
+                  </div>
+                  <p className="work-note">{l.note}</p>
+                  <div className="log-meta">
+                    <span><b>Hours:</b> {l.hours ?? 0}h</span>
+                    <span><b>Progress:</b> {l.progress ?? 0}%</span>
+                    <span><b>Priority:</b> {l.task?.priority || "—"}</span>
+                    <span>
+                      <b>Submitted:</b>{" "}
+                      {new Date(l.createdAt).toLocaleString()}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))

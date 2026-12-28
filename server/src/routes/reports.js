@@ -104,8 +104,9 @@ router.get("/daily", async (req, res) => {
     filter.user = { $in: [req.user._id, ...team.map((x) => x._id)] };
   }
   const logs = await WorkLog.find(filter)
-    .populate("user", "name department")
-    .populate("task", "title status priority");
+    .populate("user", "name department role")
+    .populate("task", "title status priority")
+    .sort({ workDate: -1, createdAt: -1 });
   res.json({ logs });
 });
 export default router;
