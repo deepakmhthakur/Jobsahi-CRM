@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -13,8 +13,11 @@ import {
 import { useAuth } from "../context/AuthContext";
 import api from "../api";
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const nav = useNavigate();
+  const pictureInput = useRef(null);
+  const [pictureError, setPictureError] = useState("");
+  const [uploadingPicture, setUploadingPicture] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
@@ -34,6 +37,25 @@ export default function Layout() {
       setPasswordError(
         err.response?.data?.message || "Unable to change password",
       );
+    }
+  }
+  async function updateProfilePicture(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPictureError("");
+    setUploadingPicture(true);
+    try {
+      const formData = new FormData();
+      formData.append("profilePic", file);
+      const { data } = await api.patch("/auth/profile-picture", formData);
+      updateUser(data.user);
+    } catch (err) {
+      setPictureError(
+        err.response?.data?.message || "Unable to update profile picture",
+      );
+    } finally {
+      setUploadingPicture(false);
+      e.target.value = "";
     }
   }
   const links = [
@@ -76,7 +98,26 @@ export default function Layout() {
         </nav>
         <div className="side-bottom">
           <div className="user-mini">
-            <div className="avatar">{user.name?.slice(0, 1).toUpperCase()}</div>
+            <button
+              type="button"
+              className="avatar avatar-button"
+              onClick={() => pictureInput.current?.click()}
+              disabled={uploadingPicture}
+              title="Change profile picture"
+            >
+              {user.profilePic ? (
+                <img src={user.profilePic} alt={`${user.name}'s profile`} />
+              ) : (
+                user.name?.slice(0, 1).toUpperCase()
+              )}
+            </button>
+            <input
+              ref={pictureInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={updateProfilePicture}
+              hidden
+            />
             <div>
               <b>{user.name}</b>
               <small>
@@ -114,6 +155,13 @@ export default function Layout() {
           </div>
           <div className="top-user">
             <span className="online-dot" />
+            {user.profilePic && (
+              <img
+                className="top-avatar"
+                src={user.profilePic}
+                alt={`${user.name}'s profile`}
+              />
+            )}
             {user.name}
           </div>
         </header>
@@ -121,6 +169,11 @@ export default function Layout() {
           <Outlet />
         </section>
       </main>
+      {pictureError && (
+        <div className="picture-error" role="alert">
+          {pictureError}
+        </div>
+      )}
       {showPassword && (
         <div className="modal-backdrop">
           <form className="modal" onSubmit={changePassword}>

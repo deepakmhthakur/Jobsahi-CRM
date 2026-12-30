@@ -17,6 +17,7 @@ const userSchema = new mongoose.Schema(
       default: "employee",
     },
     department: { type: String, default: "General", trim: true },
+    profilePic: { type: String, default: "" },
     manager: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

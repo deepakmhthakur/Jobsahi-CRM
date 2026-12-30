@@ -26,10 +26,8 @@ export default function Tasks() {
     load();
     if (canAssign)
       api
-        .get("/users", { params: { scope: "allEmployees" } })
-        .then((r) =>
-          setPeople(r.data.users.filter((u) => u.role === "employee")),
-        );
+        .get("/users", { params: { scope: "allAssignable" } })
+        .then((r) => setPeople(r.data.users));
   }, []);
   async function create(e) {
     e.preventDefault();
@@ -214,10 +212,11 @@ export default function Tasks() {
                     setForm({ ...form, assignedTo: e.target.value })
                   }
                 >
-                  <option value="">Select employee</option>
+                  <option value="">Select assignee</option>
                   {people.map((p) => (
                     <option value={p._id} key={p._id}>
-                      {p.name} · {p.department}
+                      {p.name} · {p.role}
+                      {p.department ? ` · ${p.department}` : ""}
                     </option>
                   ))}
                 </select>

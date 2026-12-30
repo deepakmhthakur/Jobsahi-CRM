@@ -204,7 +204,16 @@ export default function Daily() {
             logs.map((l) => (
               <div className="log-item" key={l._id}>
                 <div className="log-person">
-                  <div className="avatar">{l.user?.name?.[0]}</div>
+                  <div className="avatar">
+                    {l.user?.profilePic ? (
+                      <img
+                        src={l.user.profilePic}
+                        alt={`${l.user.name}'s profile`}
+                      />
+                    ) : (
+                      l.user?.name?.[0]
+                    )}
+                  </div>
                   <div>
                     <b>{l.user?.name || "Unknown employee"}</b>
                     <small>{l.user?.department || "No department"}</small>

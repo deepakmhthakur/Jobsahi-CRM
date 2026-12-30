@@ -5,7 +5,15 @@ const router = Router();
 router.use(protect);
 router.get("/", async (req, res) => {
   let filter = { isActive: true };
-  if (
+  if (req.query.scope === "allAssignable" && req.user.role === "manager") {
+    filter.role = { $in: ["employee", "manager"] };
+    filter._id = { $ne: req.user._id };
+  } else if (
+    req.query.scope === "allAssignable" &&
+    req.user.role === "admin"
+  ) {
+    filter.role = "employee";
+  } else if (
     req.query.scope === "allEmployees" &&
     ["admin", "manager"].includes(req.user.role)
   ) {
@@ -22,7 +30,7 @@ router.get("/", async (req, res) => {
     filter._id = req.user._id;
   }
   const users = await User.find(filter)
-    .select("name email role department manager")
+    .select("name email role department manager profilePic")
     .populate("manager", "name");
   res.json({ users });
 });

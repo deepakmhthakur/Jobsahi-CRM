@@ -57,7 +57,13 @@ router.post("/", allowRoles("admin", "manager"), async (req, res) => {
       .status(400)
       .json({ message: "Title, assignee and due date are required" });
   const assignee = await User.findById(assignedTo);
-  if (!assignee || !assignee.isActive || assignee.role !== "employee")
+  const canAssignToAssignee =
+    assignee?.isActive &&
+    (assignee.role === "employee" ||
+      (req.user.role === "manager" &&
+        assignee.role === "manager" &&
+        String(assignee._id) !== String(req.user._id)));
+  if (!canAssignToAssignee)
     return res.status(400).json({ message: "Assignee not found" });
   const task = await Task.create({
     title,
@@ -119,8 +125,14 @@ router.patch("/:id", async (req, res) => {
   }
   if (changes.assignedTo !== undefined) {
     const assignee = await User.findById(changes.assignedTo);
-    if (!assignee || !assignee.isActive || assignee.role !== "employee")
-      return res.status(400).json({ message: "Assignee must be an active employee" });
+    const canAssignToAssignee =
+      assignee?.isActive &&
+      (assignee.role === "employee" ||
+        (req.user.role === "manager" &&
+          assignee.role === "manager" &&
+          String(assignee._id) !== String(req.user._id)));
+    if (!canAssignToAssignee)
+      return res.status(400).json({ message: "Assignee must be an active employee or manager" });
   }
   Object.assign(task, changes);
   await task.save();

@@ -37,8 +37,12 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("crm_user");
     setUser(null);
   };
+  const updateUser = (nextUser) => {
+    setUser(nextUser);
+    localStorage.setItem("crm_user", JSON.stringify(nextUser));
+  };
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser, loading }}>
       {children}
     </AuthContext.Provider>
   );

@@ -39,7 +39,16 @@ export default function Performance() {
                 <tr key={r.user._id}>
                   <td>
                     <div className="person-cell">
-                      <div className="avatar">{r.user.name[0]}</div>
+                      <div className="avatar">
+                        {r.user.profilePic ? (
+                          <img
+                            src={r.user.profilePic}
+                            alt={`${r.user.name}'s profile`}
+                          />
+                        ) : (
+                          r.user.name[0]
+                        )}
+                      </div>
                       <b>{r.user.name}</b>
                     </div>
                   </td>

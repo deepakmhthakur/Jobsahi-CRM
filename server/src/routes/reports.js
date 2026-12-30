@@ -65,7 +65,7 @@ router.get("/performance", allowRoles("admin", "manager"), async (req, res) => {
     req.user.role === "manager"
       ? { manager: req.user._id, role: "employee", isActive: true }
       : { role: "employee", isActive: true };
-  const people = await User.find(match).select("name department");
+  const people = await User.find(match).select("name department profilePic");
   const rows = await Promise.all(
     people.map(async (p) => {
       const q = { assignedTo: p._id };
@@ -104,7 +104,7 @@ router.get("/daily", async (req, res) => {
     filter.user = { $in: [req.user._id, ...team.map((x) => x._id)] };
   }
   const logs = await WorkLog.find(filter)
-    .populate("user", "name department role")
+    .populate("user", "name department role profilePic")
     .populate("task", "title status priority")
     .sort({ workDate: -1, createdAt: -1 });
   res.json({ logs });

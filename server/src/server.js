@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import path from "path";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -14,6 +15,7 @@ app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL?.split(",") || true }));
 app.use(express.json({ limit: "2mb" }));
 app.use(morgan("dev"));
+app.use("/uploads", express.static(path.resolve("uploads")));
 app.get("/api/health", (req, res) =>
   res.json({ status: "ok", service: "Daily Task CRM API" }),
 );

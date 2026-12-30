@@ -148,7 +148,13 @@ export default function Team() {
                 <tr key={p._id}>
                   <td>
                     <div className="person-cell">
-                      <div className="avatar">{p.name[0]}</div>
+                      <div className="avatar">
+                        {p.profilePic ? (
+                          <img src={p.profilePic} alt={`${p.name}'s profile`} />
+                        ) : (
+                          p.name[0]
+                        )}
+                      </div>
                       <b>{p.name}</b>
                     </div>
                   </td>
